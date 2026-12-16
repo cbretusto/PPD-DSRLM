@@ -447,7 +447,7 @@
         ========================================= */
         .device-summary-grid {
             display: grid;
-            grid-template-columns: repeat(5, minmax(0, 1fr));
+            grid-template-columns: repeat(6, minmax(0, 1fr));
             gap: 10px;
             align-items: stretch;
         }
@@ -829,6 +829,14 @@
                                                 <span class="summary-count" id="count_reset_approval">0</span>
                                             </div>
                                         </div>
+
+                                        <div class="device-summary-item summary-filter summary-danger" data-summary-filter="inactive_device" role="button" tabindex="0" aria-label="Filter inactive devices">
+                                            <i class="fas fa-trash summary-icon"></i>
+                                            <div class="summary-content">
+                                                <span class="summary-label">Inactive Device &emsp; -</span>
+                                                <span class="summary-count" id="count_inactive_device">0</span>
+                                            </div>
+                                        </div>
                                     </div>
                                 </div>
                             </div>
@@ -1049,8 +1057,8 @@
                                 </span>
 
                                 <select class="form-select bg-light border-start-0" id="slctDeviceClassification" name="device_classification">
-                                    <option value="" disabled>Select classification</option>
-                                    <option value="0" selected>N/A</option>
+                                    <option value="" disabled selected>Select classification</option>
+                                    <option value="0">N/A</option>
                                     <option value="1">For Longevity Application</option>
                                     <option value="2">Waiting for Longevity Parts</option>
                                     <option value="3">For YEC Approval</option>
@@ -2019,17 +2027,21 @@
 
                 const counts = response.percentage_classification_counts;
 
+                // Percentage counts
                 $('#count_normal').text(counts.count_normal ?? 0);
                 $('#count_70_79').text(counts.count_70_79 ?? 0);
                 $('#count_80_99').text(counts.count_80_99 ?? 0);
                 $('#count_100_up').text(counts.count_100_up ?? 0);
-                $('#count_reset_approval').text(counts.count_reset_approval ?? 0);
 
                 // Classification counts
                 $('#count_for_longevity_application').text(counts.count_for_longevity_application ?? 0);
                 $('#count_waiting_for_longevity_parts').text(counts.count_waiting_for_longevity_parts ?? 0);
                 $('#count_for_yec_approval').text(counts.count_for_yec_approval ?? 0);
                 $('#count_ongoing_longevity_application').text(counts.count_ongoing_longevity_application ?? 0);
+
+                // Default
+                $('#count_reset_approval').text(counts.count_reset_approval ?? 0);
+                $('#count_inactive_device').text(counts.count_inactive_device ?? 0);
             })
 
             $(document).on('click', '.summary-filter', function () {

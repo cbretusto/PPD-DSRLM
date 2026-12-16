@@ -27,6 +27,7 @@ class DeviceService
             'count_80_99'          => 0,
             'count_100_up'         => 0,
             'count_reset_approval' => 0,
+            'count_inactive_device' => 0,
             'count_for_longevity_application' => 0,
             'count_waiting_for_longevity_parts' => 0,
             'count_for_yec_approval' => 0,
@@ -35,6 +36,12 @@ class DeviceService
 
         // Compute percentage and pending status once per device.
         foreach ($deviceDetails as $device) {
+
+            // Count inactive devices
+            if ((int) $device->status === 1) {
+                $percentageAndClassificationCounts['count_inactive_device']++;
+            }
+
             $toolLife = (float) $device->tool_life;
             $totalActualSo = (float) $device->total_actual_so;
 
@@ -65,7 +72,6 @@ class DeviceService
                 $percentageAndClassificationCounts['count_normal']++;
             }
 
-             // Device classification counts
             switch ((int) $device->classification) {
                 case 1:
                     $percentageAndClassificationCounts['count_for_longevity_application']++;
@@ -85,53 +91,165 @@ class DeviceService
             }
         }
 
+        // foreach ($deviceDetails as $device) {
+        //     $toolLife = (float) $device->tool_life;
+        //     $totalActualSo = (float) $device->total_actual_so;
+
+        //     $percentage = $toolLife > 0
+        //         ? ($totalActualSo / $toolLife) * 100
+        //         : 0;
+
+        //     $device->actual_percentage = $percentage;
+
+        //     $hasPendingApproval = false;
+
+        //     foreach ($device->device_reset_history_details ?? [] as $history) {
+        //         if ((int) $history->approval_status === 0) {
+        //             $percentageAndClassificationCounts['count_reset_approval']++;
+        //             $hasPendingApproval = true;
+        //         }
+        //     }
+
+        //     $device->has_pending_reset_approval = $hasPendingApproval;
+
+        //     if ($percentage >= 100) {
+        //         $percentageAndClassificationCounts['count_100_up']++;
+        //     } elseif ($percentage >= 80) {
+        //         $percentageAndClassificationCounts['count_80_99']++;
+        //     } elseif ($percentage >= 70) {
+        //         $percentageAndClassificationCounts['count_70_79']++;
+        //     } else {
+        //         $percentageAndClassificationCounts['count_normal']++;
+        //     }
+
+        //      // Device classification counts
+        //     switch ((int) $device->classification) {
+        //         case 1:
+        //             $percentageAndClassificationCounts['count_for_longevity_application']++;
+        //             break;
+
+        //         case 2:
+        //             $percentageAndClassificationCounts['count_waiting_for_longevity_parts']++;
+        //             break;
+
+        //         case 3:
+        //             $percentageAndClassificationCounts['count_for_yec_approval']++;
+        //             break;
+
+        //         case 4:
+        //             $percentageAndClassificationCounts['count_ongoing_longevity_application']++;
+        //             break;
+        //     }
+        // }
+
         // Apply selected summary filter using precomputed values.
         $summaryFilter = $request->input('summaryFilter');
+        if ($summaryFilter === 'inactive_device') {
 
-        if ($summaryFilter) {
-            $deviceDetails = $deviceDetails->filter(
-                function ($device) use ($summaryFilter) {
-                    $percentage = $device->actual_percentage;
+            // Show inactive devices only
+            $deviceDetails = $deviceDetails
+                ->filter(function ($device) {
+                    return (int) $device->status === 1;
+                })
+                ->values();
 
-                    switch ($summaryFilter) {
-                        case 'normal':
-                            return $percentage < 70;
+        } else {
 
-                        case '70_79':
-                            return $percentage >= 70 && $percentage < 80;
+            // Default: Show active devices only
+            $deviceDetails = $deviceDetails
+                ->filter(function ($device) {
+                    return (int) $device->status === 0;
+                })
+                ->values();
 
-                        case '80_99':
-                            return $percentage >= 80 && $percentage < 100;
+            if ($summaryFilter) {
 
-                        case '100_up':
-                            return $percentage >= 100;
+                $deviceDetails = $deviceDetails->filter(
+                    function ($device) use ($summaryFilter) {
 
-                        case 'reset_approval':
-                            return $device->has_pending_reset_approval;
+                        $percentage = $device->actual_percentage;
 
-                        // Reset approval filter
-                        case 'reset_approval':
-                            return $device->has_pending_reset_approval;
+                        switch ($summaryFilter) {
 
-                        // Classification filters
-                        case 'for_longevity_application':
-                            return (int) $device->classification === 1;
+                            case 'normal':
+                                return $percentage < 70;
 
-                        case 'waiting_for_longevity_parts':
-                            return (int) $device->classification === 2;
+                            case '70_79':
+                                return $percentage >= 70 && $percentage < 80;
 
-                        case 'for_yec_approval':
-                            return (int) $device->classification === 3;
+                            case '80_99':
+                                return $percentage >= 80 && $percentage < 100;
 
-                        case 'ongoing_longevity_application':
-                    return (int) $device->classification === 4;
+                            case '100_up':
+                                return $percentage >= 100;
 
-                        default:
-                            return true;
+                            case 'reset_approval':
+                                return $device->has_pending_reset_approval;
+
+                            case 'for_longevity_application':
+                                return (int) $device->classification === 1;
+
+                            case 'waiting_for_longevity_parts':
+                                return (int) $device->classification === 2;
+
+                            case 'for_yec_approval':
+                                return (int) $device->classification === 3;
+
+                            case 'ongoing_longevity_application':
+                                return (int) $device->classification === 4;
+
+                            default:
+                                return true;
+                        }
                     }
-                }
-            )->values();
+                )->values();
+            }
         }
+        // $summaryFilter = $request->input('summaryFilter');
+        // if ($summaryFilter) {
+        //     $deviceDetails = $deviceDetails->filter(
+        //         function ($device) use ($summaryFilter) {
+        //             $percentage = $device->actual_percentage;
+
+        //             switch ($summaryFilter) {
+        //                 case 'normal':
+        //                     return $percentage < 70;
+
+        //                 case '70_79':
+        //                     return $percentage >= 70 && $percentage < 80;
+
+        //                 case '80_99':
+        //                     return $percentage >= 80 && $percentage < 100;
+
+        //                 case '100_up':
+        //                     return $percentage >= 100;
+
+        //                 case 'reset_approval':
+        //                     return $device->has_pending_reset_approval;
+
+        //                 // Reset approval filter
+        //                 case 'reset_approval':
+        //                     return $device->has_pending_reset_approval;
+
+        //                 // Classification filters
+        //                 case 'for_longevity_application':
+        //                     return (int) $device->classification === 1;
+
+        //                 case 'waiting_for_longevity_parts':
+        //                     return (int) $device->classification === 2;
+
+        //                 case 'for_yec_approval':
+        //                     return (int) $device->classification === 3;
+
+        //                 case 'ongoing_longevity_application':
+        //             return (int) $device->classification === 4;
+
+        //                 default:
+        //                     return true;
+        //             }
+        //         }
+        //     )->values();
+        // }
 
         // Preserve existing descending percentage sort.
         $deviceDetails = $deviceDetails->sortByDesc('actual_percentage')->values();

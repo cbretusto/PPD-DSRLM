@@ -518,7 +518,6 @@ class DeviceRepository implements DeviceInterface
         ]);
     }
 
-
     public function deviceCreateUpdateRepository( ?string $deviceId, array $data): array {
         $fileData = $this->mapUploadFileForLongevityParts(
             $data,
@@ -550,10 +549,12 @@ class DeviceRepository implements DeviceInterface
             $device->update($deviceData);
         }
 
-        // Recalculate classification for this device
-        $this->updateClassificationRepository(
-            $device->device_code
-        );
+        if($data['device_classification'] != 0){
+            // Recalculate classification for this device
+            $this->updateClassificationRepository(
+                $device->device_code
+            );
+        }
 
         return [
             'hasError' => 0,
@@ -561,21 +562,24 @@ class DeviceRepository implements DeviceInterface
         ];
     }
 
-    public function updateClassificationRepository(?string $deviceCode = null): int {
+    public function updateClassificationRepository(?string $deviceCode = null): int{
         $devices = $this->mapDevicePercentage($deviceCode);
 
         if ($devices->isEmpty()) {
             return 0;
         }
 
+        // 70% and above: classification = 1
         $deviceIdsToOne = $devices
             ->filter(function ($device) {
                 return $device->percentage >= 70
+                    && !in_array((int) $device->classification, [2, 3,4], true)
                     && (int) $device->classification !== 1;
             })
             ->pluck('id')
             ->all();
 
+        // Below 70%: classification = 0
         $deviceIdsToZero = $devices
             ->filter(function ($device) {
                 return $device->percentage < 70
@@ -590,8 +594,7 @@ class DeviceRepository implements DeviceInterface
         if (!empty($deviceIdsToOne)) {
             $updatedToOne = Device::query()
                 ->whereIn('id', $deviceIdsToOne)
-                // ->where('classification', '!=', 2)
-                ->whereNotIn('classification', [2, 4])
+                ->whereNotIn('classification', [2, 3])
                 ->update([
                     'classification' => 1,
                 ]);
@@ -609,6 +612,54 @@ class DeviceRepository implements DeviceInterface
         return $updatedToOne + $updatedToZero;
     }
 
+    // public function updateClassificationRepository(?string $deviceCode = null): int {
+    //     $devices = $this->mapDevicePercentage($deviceCode);
+
+    //     if ($devices->isEmpty()) {
+    //         return 0;
+    //     }
+
+    //     $deviceIdsToOne = $devices
+    //         ->filter(function ($device) {
+    //             return $device->percentage >= 70
+    //                 && (int) $device->classification !== 1;
+    //         })
+    //         ->pluck('id')
+    //         ->all();
+
+    //     $deviceIdsToZero = $devices
+    //         ->filter(function ($device) {
+    //             return $device->percentage < 70
+    //                 && (int) $device->classification === 1;
+    //         })
+    //         ->pluck('id')
+    //         ->all();
+
+    //     $updatedToOne = 0;
+    //     $updatedToZero = 0;
+
+    //     if (!empty($deviceIdsToOne)) {
+    //         $updatedToOne = Device::query()
+    //             ->whereIn('id', $deviceIdsToOne)
+    //             // ->where('classification', '!=', 2)
+    //             ->whereNotIn('classification', [2, 4])
+    //             ->update([
+    //                 'classification' => 1,
+    //             ]);
+    //     }
+
+    //     if (!empty($deviceIdsToZero)) {
+    //         $updatedToZero = Device::query()
+    //             ->whereIn('id', $deviceIdsToZero)
+    //             ->where('classification', 1)
+    //             ->update([
+    //                 'classification' => 0,
+    //             ]);
+    //     }
+
+    //     return $updatedToOne + $updatedToZero;
+    // }
+
     private function mapDevicePercentage(?string $deviceCode = null) {
         $query = Device::query()
             ->select([
@@ -618,7 +669,8 @@ class DeviceRepository implements DeviceInterface
                 'classification',
                 'tool_life',
             ])
-            ->where('classification', '!=', 2)
+            // ->where('classification', '!=', 2)
+            ->whereNotIn('classification', [2, 3])
             ->where('status', 0)
             ->where('logdel', 0);
 
